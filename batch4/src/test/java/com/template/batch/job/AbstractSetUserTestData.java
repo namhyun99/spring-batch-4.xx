@@ -6,8 +6,8 @@ import com.template.batch.dao.slave.RestUserInfoDao;
 import com.template.batch.entity.master.UserInfo;
 import com.template.batch.util.IdGeneratorUtil;
 import lombok.extern.slf4j.Slf4j;
-import org.junit.After;
-import org.junit.Before;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.LocalDateTime;
@@ -24,7 +24,7 @@ public abstract class AbstractSetUserTestData {
   protected RestUserInfoDao restUserInfoDao;
 
 
-  @Before
+  @BeforeEach
   public void setup(){
     int beforeCount = userInfoDao.getAllCount();
     log.info("------ before set data. count=[{}]", beforeCount);
@@ -46,7 +46,7 @@ public abstract class AbstractSetUserTestData {
   }
 
 
-  @After
+  @AfterEach
   public void clear(){
     userInfoDao.deleteAll();
     restUserInfoDao.deleteAll();
