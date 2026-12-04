@@ -6,13 +6,13 @@ spring:
   # H2 데이터베이스 URL 설정
   datasource:
     master:
-      jdbcUrl: jdbc:h2:mem:main
+      jdbcUrl: "jdbc:h2:mem:main;INIT=RUNSCRIPT FROM 'classpath:schema-1.sql'"
       driverClassName: org.h2.Driver
       username: sa
       password:
 
     slave:
-      jdbcUrl: jdbc:h2:mem:sub
+      jdbcUrl: "jdbc:h2:mem:sub;INIT=RUNSCRIPT FROM 'classpath:schema-1.sql'"
       driverClassName: org.h2.Driver
       username: sa
       password:
