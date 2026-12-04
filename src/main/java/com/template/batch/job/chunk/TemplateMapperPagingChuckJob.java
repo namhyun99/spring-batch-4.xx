@@ -76,16 +76,16 @@ public class TemplateMapperPagingChuckJob {
   @Bean
   @StepScope
   public GenericMapperPagingItemReader<UserInfo> customMapperReader(
-          UserInfoDao userInfoDao,
-          @Value("#{jobParameters[startDate]}") String startDate,
-          @Value("#{jobParameters[endDate]}") String endDate,
-          @Qualifier("masterSqlSessionFactory") SqlSessionFactory sqlSessionFactory
+      UserInfoDao userInfoDao,
+      @Value("#{jobParameters[startDate]}") String startDate,
+      @Value("#{jobParameters[endDate]}") String endDate,
+      @Qualifier("masterSqlSessionFactory") SqlSessionFactory sqlSessionFactory
   ) {
 
     return new GenericMapperPagingItemReaderBuilder<UserInfo>()
-            .queryFunction((skipRows, pageSize) -> userInfoDao.findByCreateDateBetween(startDate, endDate, skipRows, pageSize))
-            .pageSize(CHUCK_SIZE)
-            .build();
+        .queryFunction((skipRows, pageSize) -> userInfoDao.findByCreateDateBetween(startDate, endDate, skipRows, pageSize))
+        .pageSize(CHUCK_SIZE)
+        .build();
   }
 
   @Bean
