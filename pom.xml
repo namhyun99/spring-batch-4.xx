@@ -92,9 +92,6 @@
     <finalName>batch-template</finalName>
     <resources>
       <resource>
-        <directory>config/${environment}</directory>
-      </resource>
-      <resource>
         <directory>src/main/resources</directory>
       </resource>
     </resources>
