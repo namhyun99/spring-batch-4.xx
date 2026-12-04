@@ -24,6 +24,25 @@
       LIMIT #{skipRows}, #{pageSize}
   </select>
 
+  <!-- MyBatisPagingItemReader 전용: reader가 _skiprows, _pagesize 파라미터를 자동으로 넘긴다 -->
+  <select id="findPageByCreateDateBetween" resultMap="user-info-result">
+    SELECT
+      *
+    FROM USER_INFO
+      WHERE CREATE_DATE BETWEEN #{startDate, jdbcType=TIMESTAMP} AND #{endDate, jdbcType=TIMESTAMP}
+    ORDER BY CREATE_DATE ASC
+      LIMIT #{_skiprows}, #{_pagesize}
+  </select>
+
+  <!-- MyBatisCursorItemReader 전용: 커서로 전체를 순회하므로 LIMIT 없음 -->
+  <select id="findAllByCreateDateBetween" resultMap="user-info-result">
+    SELECT
+      *
+    FROM USER_INFO
+      WHERE CREATE_DATE BETWEEN #{startDate, jdbcType=TIMESTAMP} AND #{endDate, jdbcType=TIMESTAMP}
+    ORDER BY CREATE_DATE ASC
+  </select>
+
   <select id="getAllCount" resultType="int">
     SELECT
       COUNT(*)

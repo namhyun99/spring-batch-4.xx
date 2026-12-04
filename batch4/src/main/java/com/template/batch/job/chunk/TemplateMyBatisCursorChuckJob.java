@@ -88,7 +88,7 @@ public class TemplateMyBatisCursorChuckJob {
 
     return new MyBatisCursorItemReaderBuilder<UserInfo>()
             .sqlSessionFactory(sqlSessionFactory)
-            .queryId("com.template.batch.dao.master.UserInfoDao.findByCreateDateBetween")
+            .queryId("com.template.batch.dao.master.UserInfoDao.findAllByCreateDateBetween")
             .parameterValues(parameterValues)
 //            .maxItemCount(CHUCK_SIZE)
             .saveState(true) // restart 지원 여부

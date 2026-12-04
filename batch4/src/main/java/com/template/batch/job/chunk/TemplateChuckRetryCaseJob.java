@@ -88,7 +88,7 @@ public class TemplateChuckRetryCaseJob {
 
     return new MyBatisPagingItemReaderBuilder<UserInfo>()
             .sqlSessionFactory(sqlSessionFactory)
-            .queryId("com.template.batch.dao.master.UserInfoDao.findByCreateDateBetween")
+            .queryId("com.template.batch.dao.master.UserInfoDao.findPageByCreateDateBetween")
             .parameterValues(parameterValues)
             .pageSize(CHUCK_SIZE)
             .build();
