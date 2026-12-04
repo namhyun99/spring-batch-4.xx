@@ -23,7 +23,8 @@ spring:
       auto-commit: false
 
   batch:
-    initialize-schema: always
+    jdbc:
+      initialize-schema: always
     job:
       enabled: false
       names: ${job.name:NONE}

@@ -1,6 +1,5 @@
 package com.template.batch.job.request;
 
-import jdk.nashorn.internal.runtime.arrays.IteratorAction;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.core.ExitStatus;
 import org.springframework.batch.core.StepExecution;
