@@ -43,7 +43,7 @@ public class TemplateChuckErrorCaseJob {
 
   public static final String JOB_NAME = "writerErrorJob";
   public static final String STEP_NAME = "writerErrorStep";
-  private final int CHUCK_SIZE = 5000;
+  private final int CHUCK_SIZE = 10;
 
 
   @Bean
