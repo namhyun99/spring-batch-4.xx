@@ -4,6 +4,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.springframework.batch.item.ResourceAware;
+import org.springframework.core.io.Resource;
 
 import java.time.LocalDateTime;
 
@@ -13,7 +15,7 @@ import java.time.LocalDateTime;
 @Getter
 @ToString
 @NoArgsConstructor
-public class TradeDetail implements TradeRecord {
+public class TradeDetail implements TradeRecord, ResourceAware {
 
   private String productCode;
   private String tradeCode;
@@ -22,6 +24,8 @@ public class TradeDetail implements TradeRecord {
   private String tradeNo;
   @Setter
   private int lineNumber;
+  /** 읽은 파일명 (MultiResourceItemReader 가 채운다 — chunk 가 파일 경계에 걸쳐도 줄마다 정확하다) */
+  private String fileName;
 
   public TradeDetail(String productCode, String tradeCode, long amount, LocalDateTime tradeDateTime, String tradeNo) {
     this.productCode = productCode;
@@ -29,5 +33,10 @@ public class TradeDetail implements TradeRecord {
     this.amount = amount;
     this.tradeDateTime = tradeDateTime;
     this.tradeNo = tradeNo;
+  }
+
+  @Override
+  public void setResource(Resource resource) {
+    this.fileName = resource.getFilename();
   }
 }

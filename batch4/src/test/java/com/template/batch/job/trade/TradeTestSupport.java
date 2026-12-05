@@ -4,6 +4,11 @@ import com.template.batch.BatchExecutionKey;
 import com.template.batch.dao.master.BatchHistoryDao;
 import com.template.batch.entity.master.BatchHistory;
 import com.template.batch.entity.type.BatchJobType;
+import com.template.batch.job.trade.file.TradeDetail;
+import com.template.batch.job.trade.file.TradeFileCodec;
+import com.template.batch.job.trade.file.TradeFileName;
+import com.template.batch.job.trade.file.TradeHeader;
+import com.template.batch.job.trade.file.TradeTrailer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
@@ -24,6 +29,7 @@ import java.nio.file.Path;
 import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -40,6 +46,8 @@ public abstract class TradeTestSupport {
   protected TradeFileProperties properties;
   @Autowired
   protected BatchHistoryDao batchHistoryDao;
+  @Autowired
+  protected TradeFileCodec tradeFileCodec;
   @Autowired
   @Qualifier("masterDataSource")
   private DataSource masterDataSource;
@@ -78,6 +86,48 @@ public abstract class TradeTestSupport {
               Timestamp.valueOf(date.atTime(9, 0).plusSeconds(i))});
     }
     master.batchUpdate("INSERT INTO TRADE(TRADE_NO, TRADE_DATE, PRODUCT_CODE, TRADE_CODE, AMOUNT, TRADE_DATETIME) VALUES (?, ?, ?, ?, ?, ?)", rows);
+  }
+
+  /**
+   * inbox-dir 에 받는 쪽 입력 파일을 만든다. 내용 규칙은 insertTrades 와 같다(거래번호 1번부터 이어서).
+   * 모든 줄은 LF 로 끝난다.
+   */
+  protected List<Path> writeInboxFiles(LocalDate date, int... detailCounts) throws IOException {
+    Path inbox = properties.getInboxDir();
+    Files.createDirectories(inbox);
+    List<Path> files = new ArrayList<>();
+    int next = 1;
+    for (int seq = 1; seq <= detailCounts.length; seq++) {
+      StringBuilder sb = new StringBuilder();
+      sb.append(tradeFileCodec.formatHeader(new TradeHeader(date, LocalDateTime.of(2026, 12, 5, 1, 0), seq, detailCounts.length))).append('\n');
+      long sum = 0;
+      for (int n = 0; n < detailCounts[seq - 1]; n++, next++) {
+        TradeDetail d = new TradeDetail(productCode(next), "01", amount(next), date.atTime(9, 0).plusSeconds(next), tradeNo(next));
+        sb.append(tradeFileCodec.detailAggregator().aggregate(d)).append('\n');
+        sum += d.getAmount();
+      }
+      sb.append(tradeFileCodec.formatTrailer(new TradeTrailer(detailCounts[seq - 1], sum))).append('\n');
+      Path file = inbox.resolve(TradeFileName.of(date, seq));
+      Files.write(file, sb.toString().getBytes(StandardCharsets.UTF_8));
+      files.add(file);
+    }
+    return files;
+  }
+
+  /** 1부터 n 번까지 거래 금액 합 */
+  protected static long amountSum(int n) {
+    long sum = 0;
+    for (int i = 1; i <= n; i++) {
+      sum += amount(i);
+    }
+    return sum;
+  }
+
+  /** 파일의 lineNumber(1부터) 번째 줄을 바꾼다. 줄 구분자는 LF 로 다시 쓴다 */
+  protected static void replaceLine(Path file, int lineNumber, String newLine) throws IOException {
+    List<String> lines = lines(file);
+    lines.set(lineNumber - 1, newLine);
+    Files.write(file, (String.join("\n", lines) + "\n").getBytes(StandardCharsets.UTF_8));
   }
 
   protected static String tradeNo(int i) {
