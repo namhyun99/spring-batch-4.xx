@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.template.batch.dao.slave.DormantRestUserDao">
+
+  <resultMap id="dormant-rest-user-result" type="RestUserInfo">
+    <result property="userId"        column="USER_ID"/>
+    <result property="createDate"    column="CREATE_DATE"/>
+    <result property="jobInstanceId" column="JOB_INSTANCE_ID"/>
+  </resultMap>
+
+  <!-- 재실행·잔여분이 있어도 중복 키 오류가 나지 않도록 upsert (VALUES() 대신 파라미터 재사용: H2 호환) -->
+  <insert id="upsert">
+    INSERT INTO REST_USER_INFO(
+      USER_ID,
+      CREATE_DATE,
+      JOB_INSTANCE_ID
+    ) VALUES (
+      #{userId},
+      #{createDate, jdbcType=TIMESTAMP},
+      #{jobInstanceId}
+    )
+    ON DUPLICATE KEY UPDATE
+      CREATE_DATE = #{createDate, jdbcType=TIMESTAMP},
+      JOB_INSTANCE_ID = #{jobInstanceId}
+  </insert>
+
+  <select id="findByJobInstanceId" resultMap="dormant-rest-user-result">
+    SELECT
+      USER_ID, CREATE_DATE, JOB_INSTANCE_ID
+    FROM REST_USER_INFO
+      WHERE JOB_INSTANCE_ID = #{jobInstanceId}
+    ORDER BY USER_ID ASC
+  </select>
+
+  <select id="findOne" resultMap="dormant-rest-user-result">
+    SELECT
+      USER_ID, CREATE_DATE, JOB_INSTANCE_ID
+    FROM REST_USER_INFO
+      WHERE USER_ID = #{userId}
+  </select>
+
+</mapper>

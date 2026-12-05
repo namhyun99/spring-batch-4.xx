@@ -1,0 +1,25 @@
+-- 휴면 회원 처리 Job(dormantUserJob) 운영 DDL (MySQL / MariaDB)
+
+-- [master] 마지막 로그인 일시: 휴면 판정 기준 (NULL 이면 휴면 대상 아님)
+ALTER TABLE USER_INFO ADD COLUMN LAST_LOGIN_DATE TIMESTAMP NULL;
+
+-- [master] 배치 실행 이력: JobExecution 1회당 1행
+CREATE TABLE IF NOT EXISTS BATCH_HISTORY
+(
+    JOB_ID          VARCHAR(40) PRIMARY KEY,
+    JOB_TYPE        VARCHAR(10),
+    NAME            VARCHAR(100),
+    START_DATE      TIMESTAMP NULL,
+    END_DATE        TIMESTAMP NULL,
+    FILE_SIZE       INT,
+    TOTAL_COUNT     INT,
+    PROCESS_COUNT   INT,
+    UNPROCESS_COUNT INT,
+    BATCH_STATUS    VARCHAR(20),
+    RESULT_CODE     VARCHAR(20),
+    RESULT_MESSAGE  VARCHAR(4000)
+);
+
+-- [slave] 적재한 JobInstance ID: FlagStep 이 이번 실행 적재분만 읽기 위한 연결 키
+ALTER TABLE REST_USER_INFO ADD COLUMN JOB_INSTANCE_ID BIGINT NULL;
+CREATE INDEX IX_REST_USER_INFO_02 ON REST_USER_INFO (JOB_INSTANCE_ID);

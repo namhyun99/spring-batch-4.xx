@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.template.batch.dao.master.DormantUserDao">
+
+  <resultMap id="dormant-user-result" type="UserInfo">
+    <result property="userId"        column="USER_ID"/>
+    <result property="restFlag"      column="REST_FLAG"/>
+    <result property="createDate"    column="CREATE_DATE"/>
+    <result property="lastLoginDate" column="LAST_LOGIN_DATE"/>
+  </resultMap>
+
+  <!-- 휴면 대상: 미휴면 + 마지막 로그인이 기준일 이전 (NULL 은 비교 결과가 거짓이라 자동 제외) -->
+  <select id="findDormantTargets" resultMap="dormant-user-result">
+    SELECT
+      USER_ID, REST_FLAG, CREATE_DATE, LAST_LOGIN_DATE
+    FROM USER_INFO
+      WHERE REST_FLAG = 'N'
+        AND LAST_LOGIN_DATE &lt; #{cutoff, jdbcType=TIMESTAMP}
+    ORDER BY USER_ID ASC
+  </select>
+
+</mapper>

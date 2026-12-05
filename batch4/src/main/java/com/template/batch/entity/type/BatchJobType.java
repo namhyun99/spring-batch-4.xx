@@ -9,6 +9,7 @@ import java.util.Arrays;
 @RequiredArgsConstructor
 public enum BatchJobType {
   TEMPLATE ("TP"),
+  DORMANT ("DM"),   // 휴면 회원 처리
   ;
 
   private final String code;
