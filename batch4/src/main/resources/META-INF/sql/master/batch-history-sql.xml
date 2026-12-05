@@ -61,6 +61,7 @@
       TOTAL_COUNT     = #{totalCount},
       PROCESS_COUNT   = #{processCount},
       UNPROCESS_COUNT = #{unprocessCount},
+      FILE_SIZE       = #{fileSize},
       BATCH_STATUS    = #{batchStatus},
       RESULT_CODE     = #{resultCode},
       RESULT_MESSAGE  = #{resultMessage}

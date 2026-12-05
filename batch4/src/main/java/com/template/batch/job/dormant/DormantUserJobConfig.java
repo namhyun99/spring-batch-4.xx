@@ -1,6 +1,8 @@
 package com.template.batch.job.dormant;
 
+import com.template.batch.dao.master.BatchHistoryDao;
 import com.template.batch.entity.master.UserInfo;
+import com.template.batch.listener.history.BatchHistoryJobListener;
 import com.template.batch.entity.slave.RestUserInfo;
 import com.template.batch.listener.TemplateJobListener;
 import com.template.batch.listener.TemplateStepListener;
@@ -53,7 +55,7 @@ public class DormantUserJobConfig {
   private final StepBuilderFactory stepBuilderFactory;
 
   private final TemplateJobListener templateJobListener;
-  private final BatchHistoryJobListener batchHistoryJobListener;
+  private final BatchHistoryDao batchHistoryDao;
   private final TemplateStepListener templateStepListener;
   private final DormantRetryListener dormantRetryListener;
   private final DormantItemLogListener dormantItemLogListener;
@@ -64,7 +66,7 @@ public class DormantUserJobConfig {
     return jobBuilderFactory.get(JOB_NAME)
             // 등록 순서대로 beforeJob 이 호출되므로 jobId 생성(TemplateJobListener)이 먼저 와야 한다
             .listener(templateJobListener)
-            .listener(batchHistoryJobListener)
+            .listener(new BatchHistoryJobListener(batchHistoryDao, new DormantHistorySummarizer()))
             .start(moveStep)
             .next(flagStep)
             .build();
