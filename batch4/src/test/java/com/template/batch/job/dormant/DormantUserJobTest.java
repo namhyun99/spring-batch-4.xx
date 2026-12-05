@@ -17,14 +17,20 @@ import org.springframework.batch.core.JobParametersBuilder;
 import org.springframework.batch.test.JobLauncherTestUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.batch.core.StepExecution;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.dao.TransientDataAccessResourceException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.mockito.Mockito;
 
 import javax.sql.DataSource;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.doThrow;
 
 @SpringBootTest
 class DormantUserJobTest {
@@ -50,6 +56,12 @@ class DormantUserJobTest {
   @Autowired
   @Qualifier("slaveDataSource")
   private DataSource slaveDataSource;
+
+  /** 기본은 실제 동작, 테스트에서만 예외를 주입한다 (테스트마다 자동 reset) */
+  @SpyBean
+  private DormantUserMoveWriter moveWriter;
+  @SpyBean
+  private DormantUserFlagWriter flagWriter;
 
   private JdbcTemplate master;
   private JdbcTemplate slave;
@@ -124,6 +136,77 @@ class DormantUserJobTest {
 
     assertThat(ex.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(history(ex).getResultMessage()).isEqualTo("처리 0 / 성공 0 / skip 0 / 플래그 갱신 0");
+  }
+
+  @Test
+  void retry_transientErrorTwice_completes() throws Exception {
+    insertUser("D001", "N", CREATED, OLD_LOGIN);
+    insertUser("D002", "N", CREATED, OLD_LOGIN);
+    doThrow(new TransientDataAccessResourceException("일시 오류"))
+            .doThrow(new TransientDataAccessResourceException("일시 오류"))
+            .doCallRealMethod()
+            .when(moveWriter).write(anyList());
+
+    JobExecution ex = run(params());
+
+    assertThat(ex.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(restFlagOf("D001")).isEqualTo("Y");
+    assertThat(restFlagOf("D002")).isEqualTo("Y");
+  }
+
+  @Test
+  void failure_nonRetryable_recordsFailedHistory() throws Exception {
+    insertUser("D001", "N", CREATED, OLD_LOGIN);
+    doThrow(new IllegalStateException("쓰기 실패")).when(moveWriter).write(anyList());
+
+    JobExecution ex = run(params());
+
+    assertThat(ex.getStatus()).isEqualTo(BatchStatus.FAILED);
+    BatchHistory h = history(ex);
+    assertThat(h.getBatchStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(h.getResultCode()).isEqualTo("FAILED");
+    assertThat(h.getResultMessage()).startsWith("[dormantUserMoveStep] 쓰기 실패");
+    assertThat(restFlagOf("D001")).isEqualTo("N");
+  }
+
+  @Test
+  void restart_skipsMoveStep_andCompletes() throws Exception {
+    insertUser("D001", "N", CREATED, OLD_LOGIN);
+    insertUser("D002", "N", CREATED, OLD_LOGIN);
+    JobParameters p = params(System.nanoTime());   // 같은 파라미터 = 같은 JobInstance 재시작
+    doThrow(new IllegalStateException("플래그 실패")).when(flagWriter).write(anyList());
+
+    JobExecution first = run(p);
+    assertThat(first.getStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(restFlagOf("D001")).isEqualTo("N");
+
+    Mockito.reset(flagWriter);   // 실제 동작으로 복구
+    JobExecution second = run(p);
+
+    assertThat(second.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(second.getJobInstance().getInstanceId()).isEqualTo(first.getJobInstance().getInstanceId());
+    assertThat(second.getStepExecutions()).extracting(StepExecution::getStepName)
+            .containsExactly(DormantUserJobConfig.FLAG_STEP_NAME);
+    assertThat(restFlagOf("D001")).isEqualTo("Y");
+    assertThat(restFlagOf("D002")).isEqualTo("Y");
+    assertThat(history(first).getBatchStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(history(first).getResultMessage()).startsWith("[dormantUserFlagStep] 플래그 실패");
+    assertThat(history(second).getBatchStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(history(second).getResultMessage()).endsWith("플래그 갱신 2");
+  }
+
+  @Test
+  void leftoverRows_areRecovered() throws Exception {
+    // 이전 실행이 slave 에 적재만 하고 플래그는 못 바꾼 회원
+    insertUser("D001", "N", CREATED, OLD_LOGIN);
+    slave.update("INSERT INTO REST_USER_INFO(USER_ID, CREATE_DATE, JOB_INSTANCE_ID) VALUES (?, ?, ?)",
+            "D001", Timestamp.valueOf(CREATED), 999999L);
+
+    JobExecution ex = run(params());
+
+    assertThat(ex.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(dormantRestUserDao.findOne("D001").getJobInstanceId()).isEqualTo(ex.getJobInstance().getInstanceId());
+    assertThat(restFlagOf("D001")).isEqualTo("Y");
   }
 
   // ---- helpers ----

@@ -10,6 +10,7 @@ import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobExecutionListener;
 import org.springframework.batch.core.StepExecution;
 import org.springframework.batch.item.ExecutionContext;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
@@ -102,7 +103,8 @@ public class BatchHistoryJobListener implements JobExecutionListener {
     if (throwables.isEmpty()) {
       return "";
     }
-    Throwable t = throwables.get(0);
+    // fault-tolerant Step 은 원인 예외를 ExhaustedRetryException 등으로 감싸므로 가장 안쪽 원인을 기록한다
+    Throwable t = NestedExceptionUtils.getMostSpecificCause(throwables.get(0));
     return t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
   }
 }
