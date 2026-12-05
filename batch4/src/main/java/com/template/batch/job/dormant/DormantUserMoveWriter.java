@@ -22,5 +22,7 @@ public class DormantUserMoveWriter implements ItemWriter<RestUserInfo> {
     for (RestUserInfo item : items) {
       dormantRestUserDao.upsert(item);
     }
+    // write() 안에서 실행해야 일시적 DB 오류가 retry 대상이 된다 (BATCH executor 는 커밋 때 실행)
+    dormantRestUserDao.flush();
   }
 }

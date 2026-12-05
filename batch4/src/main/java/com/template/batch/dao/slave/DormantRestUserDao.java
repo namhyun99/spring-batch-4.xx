@@ -1,6 +1,8 @@
 package com.template.batch.dao.slave;
 
 import com.template.batch.entity.slave.RestUserInfo;
+import org.apache.ibatis.executor.BatchResult;
+import org.apache.ibatis.annotations.Flush;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -19,4 +21,11 @@ public interface DormantRestUserDao {
   List<RestUserInfo> findByJobInstanceId(@Param("jobInstanceId") Long jobInstanceId);
 
   RestUserInfo findOne(@Param("userId") String userId);
+
+  /**
+   * BATCH executor 에 쌓인 SQL 을 즉시 실행한다.
+   * 호출하지 않으면 커밋 시점에야 실행돼 DB 오류가 Step 재시도 범위 밖에서 발생한다.
+   */
+  @Flush
+  List<BatchResult> flush();
 }
