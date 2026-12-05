@@ -16,15 +16,20 @@ import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.item.file.LineMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.batch.core.JobParameters;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.SpyBean;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 
 @SpringBootTest
 class TradeExportJobTest extends TradeTestSupport {
@@ -37,6 +42,10 @@ class TradeExportJobTest extends TradeTestSupport {
   private Job job;
   @Autowired
   private TradeFileCodec codec;
+
+  /** 기본은 실제 동작, 재시작 테스트에서만 N번째 처리에서 한 번 실패시킨다 (테스트마다 자동 reset) */
+  @SpyBean
+  private TradeExportProcessor processor;
 
   @Test
   void export_12345_splitsInto3Files() throws Exception {
@@ -103,6 +112,49 @@ class TradeExportJobTest extends TradeTestSupport {
     assertThat(ex.getStatus()).isEqualTo(BatchStatus.FAILED);
     assertThat(fileNames(properties.getExportDir())).noneMatch(n -> n.endsWith(".dat"));
     assertThat(history(ex).getResultMessage()).startsWith("[tradeExportWriteStep] 거래 T0000000005");
+  }
+
+  @Test
+  void restart_failureMidFile_resumesWithCorrectTrailers() throws Exception {
+    assertRestartAfterFailureAt(2500);
+  }
+
+  /** 첫 파일의 마지막 chunk(4001~5000) 처리 중 실패: 첫 파일이 열린 채로 멈춘다 */
+  @Test
+  void restart_failureAtFileBoundary_lastChunkOfFile() throws Exception {
+    assertRestartAfterFailureAt(4500);
+  }
+
+  /** 두 번째 파일의 첫 chunk(5001~6000) 처리 중 실패: 첫 파일은 닫혔고 두 번째 파일은 아직 없다 */
+  @Test
+  void restart_failureAtFileBoundary_firstChunkOfNextFile() throws Exception {
+    assertRestartAfterFailureAt(5500);
+  }
+
+  private void assertRestartAfterFailureAt(int failAt) throws Exception {
+    insertTrades(DATE, 12345);
+    AtomicInteger calls = new AtomicInteger();
+    doAnswer(inv -> {
+      if (calls.incrementAndGet() == failAt) {
+        throw new IllegalStateException("주입한 실패 " + failAt);
+      }
+      return inv.callRealMethod();
+    }).when(processor).process(any());
+    JobParameters params = params(TRADE_DATE, BatchJobType.TRADE_EXPORT);
+
+    JobExecution failed = run(job, params);
+
+    assertThat(failed.getStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(fileNames(properties.getExportDir())).noneMatch(n -> n.endsWith(".dat"));
+
+    JobExecution restarted = run(job, params);
+
+    assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(restarted.getJobInstance().getInstanceId()).isEqualTo(failed.getJobInstance().getInstanceId());
+    assertThat(stepNames(restarted)).doesNotContain(TradeExportJobConfig.PREPARE_STEP);
+    assertExportFiles(DATE, 5000, 5000, 2345);
+    assertThat(fileNames(properties.getBackupDir())).isEmpty();
+    assertThat(history(restarted).getResultMessage()).isEqualTo("파일 3개 / 건수 12345 / 합계 " + sourceSum(DATE));
   }
 
   /**
