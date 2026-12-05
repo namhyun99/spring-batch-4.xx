@@ -3,18 +3,18 @@
 <mapper namespace="com.template.batch.dao.master.BatchHistoryDao">
 
   <resultMap id="batch-history-result" type="BatchHistory">
-    <result property="jobId"          column="USER_ID"/>
-    <result property="jobType"        column="REST_FLAG"/>
-    <result property="startDate"      column="CREATE_DATE"/>
-    <result property="endDate"        column="CREATE_DATE"/>
-    <result property="name"           column="name"/>
-    <result property="fileSize"       column="CREATE_DATE"/>
-    <result property="totalCount"     column="CREATE_DATE"/>
-    <result property="processCount"   column="CREATE_DATE"/>
-    <result property="unprocessCount" column="CREATE_DATE"/>
-    <result property="batchStatus"    column="CREATE_DATE"/>
-    <result property="resultCode"     column="CREATE_DATE"/>
-    <result property="resultMessage"  column="CREATE_DATE"/>
+    <result property="jobId"          column="JOB_ID"/>
+    <result property="jobType"        column="JOB_TYPE"/>
+    <result property="startDate"      column="START_DATE"/>
+    <result property="endDate"        column="END_DATE"/>
+    <result property="name"           column="NAME"/>
+    <result property="fileSize"       column="FILE_SIZE"/>
+    <result property="totalCount"     column="TOTAL_COUNT"/>
+    <result property="processCount"   column="PROCESS_COUNT"/>
+    <result property="unprocessCount" column="UNPROCESS_COUNT"/>
+    <result property="batchStatus"    column="BATCH_STATUS"/>
+    <result property="resultCode"     column="RESULT_CODE"/>
+    <result property="resultMessage"  column="RESULT_MESSAGE"/>
   </resultMap>
 
   <select id="findOne" resultMap="batch-history-result">
@@ -23,13 +23,48 @@
     FROM BATCH_HISTORY
      WHERE JOB_ID = #{jobId}
   </select>
-  
+
+  <!-- Job 시작 전 기록 (BATCH_STATUS = STARTED) -->
   <insert id="addBatchHistory">
-    INSERT
+    INSERT INTO BATCH_HISTORY(
+      JOB_ID,
+      JOB_TYPE,
+      NAME,
+      START_DATE,
+      FILE_SIZE,
+      TOTAL_COUNT,
+      PROCESS_COUNT,
+      UNPROCESS_COUNT,
+      BATCH_STATUS
+    ) VALUES (
+      #{jobId},
+      #{jobType},
+      #{name},
+      #{startDate, jdbcType=TIMESTAMP},
+      #{fileSize},
+      #{totalCount},
+      #{processCount},
+      #{unprocessCount},
+      #{batchStatus}
+    )
   </insert>
 
   <update id="upsertBatchHistory">
 
+  </update>
+
+  <!-- Job 종료 후 결과 기록 -->
+  <update id="updateResult">
+    UPDATE BATCH_HISTORY
+    SET
+      END_DATE        = #{endDate, jdbcType=TIMESTAMP},
+      TOTAL_COUNT     = #{totalCount},
+      PROCESS_COUNT   = #{processCount},
+      UNPROCESS_COUNT = #{unprocessCount},
+      BATCH_STATUS    = #{batchStatus},
+      RESULT_CODE     = #{resultCode},
+      RESULT_MESSAGE  = #{resultMessage}
+    WHERE JOB_ID = #{jobId}
   </update>
 
   <delete id="deleteBatchHistory">

@@ -13,5 +13,8 @@ public interface BatchHistoryDao {
 
   int upsertBatchHistory(BatchHistory batchHistory);
 
+  /** Job 종료 후 종료 시각·건수·상태·결과 메시지 갱신 */
+  int updateResult(BatchHistory batchHistory);
+
   int deleteBatchHistory(@Param("jobId") String jobId);
 }
