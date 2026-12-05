@@ -10,6 +10,8 @@ import java.util.Arrays;
 public enum BatchJobType {
   TEMPLATE ("TP"),
   DORMANT ("DM"),   // 휴면 회원 처리
+  TRADE_EXPORT ("TE"),  // 거래내역 일마감 파일 추출
+  TRADE_LOAD ("TL"),    // 거래내역 일마감 파일 적재
   ;
 
   private final String code;

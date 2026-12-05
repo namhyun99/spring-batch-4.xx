@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.template.batch.dao.slave.TradeRecvDao">
+
+  <resultMap id="trade-recv-result" type="TradeRecv">
+    <result property="tradeNo"       column="TRADE_NO"/>
+    <result property="tradeDate"     column="TRADE_DATE"/>
+    <result property="productCode"   column="PRODUCT_CODE"/>
+    <result property="tradeCode"     column="TRADE_CODE"/>
+    <result property="amount"        column="AMOUNT"/>
+    <result property="tradeDateTime" column="TRADE_DATETIME"/>
+    <result property="fileName"      column="FILE_NAME"/>
+    <result property="recvDate"      column="RECV_DATE"/>
+  </resultMap>
+
+  <!-- 재시작·재실행 중복 방지 upsert (VALUES() 대신 파라미터 재사용: H2 호환) -->
+  <insert id="upsert">
+    INSERT INTO TRADE_RECV(
+      TRADE_NO, TRADE_DATE, PRODUCT_CODE, TRADE_CODE, AMOUNT, TRADE_DATETIME, FILE_NAME, RECV_DATE
+    ) VALUES (
+      #{tradeNo},
+      #{tradeDate, jdbcType=DATE},
+      #{productCode},
+      #{tradeCode},
+      #{amount},
+      #{tradeDateTime, jdbcType=TIMESTAMP},
+      #{fileName},
+      #{recvDate, jdbcType=TIMESTAMP}
+    )
+    ON DUPLICATE KEY UPDATE
+      TRADE_DATE     = #{tradeDate, jdbcType=DATE},
+      PRODUCT_CODE   = #{productCode},
+      TRADE_CODE     = #{tradeCode},
+      AMOUNT         = #{amount},
+      TRADE_DATETIME = #{tradeDateTime, jdbcType=TIMESTAMP},
+      FILE_NAME      = #{fileName},
+      RECV_DATE      = #{recvDate, jdbcType=TIMESTAMP}
+  </insert>
+
+  <delete id="deleteByTradeDate">
+    DELETE FROM TRADE_RECV
+     WHERE TRADE_DATE = #{tradeDate, jdbcType=DATE}
+  </delete>
+
+  <select id="findByTradeDate" resultMap="trade-recv-result">
+    SELECT
+      TRADE_NO, TRADE_DATE, PRODUCT_CODE, TRADE_CODE, AMOUNT, TRADE_DATETIME, FILE_NAME, RECV_DATE
+    FROM TRADE_RECV
+      WHERE TRADE_DATE = #{tradeDate, jdbcType=DATE}
+    ORDER BY TRADE_NO ASC
+  </select>
+
+</mapper>

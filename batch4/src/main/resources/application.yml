@@ -53,6 +53,15 @@ spring:
   jackson:
     default-property-inclusion: NON_NULL # JSON 응답 시 null 값 포함 여부
 
+# === 거래내역 일마감 파일 폴더 ===
+batch:
+  trade:
+    file:
+      export-dir: ./data/trade/export   # 추출 결과
+      backup-dir: ./data/trade/backup   # 덮어쓰기 전 기존 파일 백업
+      inbox-dir: ./data/trade/inbox     # 받은 파일
+      work-dir: ./data/trade/work       # 검증·적재 중 작업 폴더
+
 logging:
   level:
     root: INFO

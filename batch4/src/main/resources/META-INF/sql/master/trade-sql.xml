@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.template.batch.dao.master.TradeDao">
+
+  <resultMap id="trade-result" type="Trade">
+    <result property="tradeNo"       column="TRADE_NO"/>
+    <result property="tradeDate"     column="TRADE_DATE"/>
+    <result property="productCode"   column="PRODUCT_CODE"/>
+    <result property="tradeCode"     column="TRADE_CODE"/>
+    <result property="amount"        column="AMOUNT"/>
+    <result property="tradeDateTime" column="TRADE_DATETIME"/>
+  </resultMap>
+
+  <resultMap id="trade-day-summary-result" type="TradeDaySummary">
+    <result property="count"     column="CNT"/>
+    <result property="amountSum" column="AMOUNT_SUM"/>
+  </resultMap>
+
+  <select id="summarizeByTradeDate" resultMap="trade-day-summary-result">
+    SELECT
+      COUNT(*)                 AS CNT,
+      COALESCE(SUM(AMOUNT), 0) AS AMOUNT_SUM
+    FROM TRADE
+      WHERE TRADE_DATE = #{tradeDate, jdbcType=DATE}
+  </select>
+
+  <select id="findByTradeDate" resultMap="trade-result">
+    SELECT
+      TRADE_NO, TRADE_DATE, PRODUCT_CODE, TRADE_CODE, AMOUNT, TRADE_DATETIME
+    FROM TRADE
+      WHERE TRADE_DATE = #{tradeDate, jdbcType=DATE}
+    ORDER BY TRADE_NO ASC
+  </select>
+
+</mapper>
