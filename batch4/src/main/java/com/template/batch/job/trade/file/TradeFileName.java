@@ -21,6 +21,11 @@ public final class TradeFileName {
     return prefix(tradeDate) + String.format("%03d", seq) + EXTENSION;
   }
 
+  /** 쓰는 중인 파일명: TRADE_{yyyyMMdd}_{순번}.dat.tmp */
+  public static String tmpOf(LocalDate tradeDate, int seq) {
+    return of(tradeDate, seq) + TMP_SUFFIX;
+  }
+
   /** 같은 일자 파일을 찾을 때 쓰는 접두어 */
   public static String prefix(LocalDate tradeDate) {
     return "TRADE_" + tradeDate.format(TradeFileLayout.DATE) + "_";

@@ -5,6 +5,9 @@ package com.template.batch.job.trade;
  */
 public final class TradeExecutionKey {
 
+  /** Job 파라미터: 거래일자 yyyy-MM-dd */
+  public static final String TRADE_DATE = "tradeDate";
+
   /** D 건수 (추출: DB COUNT, 적재: 검증한 D 줄 수) */
   public static final String TOTAL_COUNT = "trade.totalCount";
   /** D 금액 합계 */
