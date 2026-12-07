@@ -19,4 +19,38 @@
     ORDER BY USER_ID ASC
   </select>
 
+  <!-- 파티션 범위 계산: 대상 건수 -->
+  <select id="countDormantTargets" resultType="long">
+    SELECT COUNT(*)
+    FROM USER_INFO
+      WHERE REST_FLAG = 'N'
+        AND LAST_LOGIN_DATE &lt; #{cutoff, jdbcType=TIMESTAMP}
+  </select>
+
+  <!-- 파티션 범위 계산: 정렬된 대상의 offset 번째 USER_ID (경계값) -->
+  <select id="findDormantTargetIdAt" resultType="string">
+    SELECT USER_ID
+    FROM USER_INFO
+      WHERE REST_FLAG = 'N'
+        AND LAST_LOGIN_DATE &lt; #{cutoff, jdbcType=TIMESTAMP}
+    ORDER BY USER_ID ASC
+    LIMIT 1 OFFSET #{offset}
+  </select>
+
+  <!-- 파티션 워커: 반열린 범위 [fromUserId, toUserId) 안의 대상. 경계가 null 이면 그쪽 조건을 뺀다 -->
+  <select id="findDormantTargetsInRange" resultMap="dormant-user-result">
+    SELECT
+      USER_ID, REST_FLAG, CREATE_DATE, LAST_LOGIN_DATE
+    FROM USER_INFO
+      WHERE REST_FLAG = 'N'
+        AND LAST_LOGIN_DATE &lt; #{cutoff, jdbcType=TIMESTAMP}
+      <if test="fromUserId != null">
+        AND USER_ID &gt;= #{fromUserId}
+      </if>
+      <if test="toUserId != null">
+        AND USER_ID &lt; #{toUserId}
+      </if>
+    ORDER BY USER_ID ASC
+  </select>
+
 </mapper>

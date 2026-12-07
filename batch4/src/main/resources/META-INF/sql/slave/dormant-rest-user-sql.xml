@@ -39,4 +39,35 @@
       WHERE USER_ID = #{userId}
   </select>
 
+  <!-- 파티션 범위 계산: 이번 JobInstance 적재분 건수 -->
+  <select id="countByJobInstanceId" resultType="long">
+    SELECT COUNT(*)
+    FROM REST_USER_INFO
+      WHERE JOB_INSTANCE_ID = #{jobInstanceId}
+  </select>
+
+  <!-- 파티션 범위 계산: 정렬된 적재분의 offset 번째 USER_ID (경계값) -->
+  <select id="findUserIdAtByJobInstanceId" resultType="string">
+    SELECT USER_ID
+    FROM REST_USER_INFO
+      WHERE JOB_INSTANCE_ID = #{jobInstanceId}
+    ORDER BY USER_ID ASC
+    LIMIT 1 OFFSET #{offset}
+  </select>
+
+  <!-- 파티션 워커: 반열린 범위 [fromUserId, toUserId) 안의 적재분. 경계가 null 이면 그쪽 조건을 뺀다 -->
+  <select id="findByJobInstanceIdInRange" resultMap="dormant-rest-user-result">
+    SELECT
+      USER_ID, CREATE_DATE, JOB_INSTANCE_ID
+    FROM REST_USER_INFO
+      WHERE JOB_INSTANCE_ID = #{jobInstanceId}
+      <if test="fromUserId != null">
+        AND USER_ID &gt;= #{fromUserId}
+      </if>
+      <if test="toUserId != null">
+        AND USER_ID &lt; #{toUserId}
+      </if>
+    ORDER BY USER_ID ASC
+  </select>
+
 </mapper>
