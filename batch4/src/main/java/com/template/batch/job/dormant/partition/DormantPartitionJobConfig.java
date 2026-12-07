@@ -31,6 +31,8 @@ import org.springframework.batch.core.configuration.annotation.JobBuilderFactory
 import org.springframework.batch.core.configuration.annotation.JobScope;
 import org.springframework.batch.core.configuration.annotation.StepBuilderFactory;
 import org.springframework.batch.core.configuration.annotation.StepScope;
+import org.springframework.batch.core.partition.PartitionHandler;
+import org.springframework.batch.core.partition.support.TaskExecutorPartitionHandler;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -87,22 +89,31 @@ public class DormantPartitionJobConfig {
             .build();
   }
 
-  /** gridSize 는 Job 파라미터라 실행 시점에 정해지므로 manager Step 을 JobScope 로 만든다 */
+  /**
+   * manager Step 은 싱글톤으로 둔다. JobOperator.stop() 등이 Job 밖에서 Step 이름을 조회하므로
+   * Step 을 JobScope 로 만들면 그때 ScopeNotActiveException 이 난다. Job 파라미터 gridSize 는 PartitionHandler 에서만 받는다.
+   */
   @Bean(MOVE_STEP_NAME)
-  @JobScope
   public Step dormantPartitionMoveStep(
-          @Value("#{jobParameters['gridSize']}") Object gridSize,
           @Qualifier("dormantPartitionMovePartitioner") UserIdRangePartitioner partitioner,
-          @Qualifier(MOVE_WORKER_STEP_NAME) Step workerStep,
-          @Qualifier(TASK_EXECUTOR) TaskExecutor taskExecutor
+          @Qualifier("dormantPartitionMoveHandler") PartitionHandler partitionHandler
   ) {
     return stepBuilderFactory.get(MOVE_STEP_NAME)
             .listener(templateStepListener)
             .partitioner(MOVE_WORKER_STEP_NAME, partitioner)
-            .step(workerStep)
-            .gridSize(DormantPartitionParametersValidator.gridSizeOf(gridSize))
-            .taskExecutor(taskExecutor)
+            .partitionHandler(partitionHandler)
             .build();
+  }
+
+  /** gridSize 는 Job 파라미터라 실행 시점에 정해지므로 워커를 나눠 실행하는 PartitionHandler 를 JobScope 로 만든다 */
+  @Bean
+  @JobScope
+  public TaskExecutorPartitionHandler dormantPartitionMoveHandler(
+          @Value("#{jobParameters['gridSize']}") Object gridSize,
+          @Qualifier(MOVE_WORKER_STEP_NAME) Step workerStep,
+          @Qualifier(TASK_EXECUTOR) TaskExecutor taskExecutor
+  ) {
+    return partitionHandler(gridSize, workerStep, taskExecutor);
   }
 
   @Bean(MOVE_WORKER_STEP_NAME)
@@ -136,20 +147,33 @@ public class DormantPartitionJobConfig {
   }
 
   @Bean(FLAG_STEP_NAME)
-  @JobScope
   public Step dormantPartitionFlagStep(
-          @Value("#{jobParameters['gridSize']}") Object gridSize,
           @Qualifier("dormantPartitionFlagPartitioner") UserIdRangePartitioner partitioner,
-          @Qualifier(FLAG_WORKER_STEP_NAME) Step workerStep,
-          @Qualifier(TASK_EXECUTOR) TaskExecutor taskExecutor
+          @Qualifier("dormantPartitionFlagHandler") PartitionHandler partitionHandler
   ) {
     return stepBuilderFactory.get(FLAG_STEP_NAME)
             .listener(templateStepListener)
             .partitioner(FLAG_WORKER_STEP_NAME, partitioner)
-            .step(workerStep)
-            .gridSize(DormantPartitionParametersValidator.gridSizeOf(gridSize))
-            .taskExecutor(taskExecutor)
+            .partitionHandler(partitionHandler)
             .build();
+  }
+
+  @Bean
+  @JobScope
+  public TaskExecutorPartitionHandler dormantPartitionFlagHandler(
+          @Value("#{jobParameters['gridSize']}") Object gridSize,
+          @Qualifier(FLAG_WORKER_STEP_NAME) Step workerStep,
+          @Qualifier(TASK_EXECUTOR) TaskExecutor taskExecutor
+  ) {
+    return partitionHandler(gridSize, workerStep, taskExecutor);
+  }
+
+  private static TaskExecutorPartitionHandler partitionHandler(Object gridSize, Step workerStep, TaskExecutor taskExecutor) {
+    TaskExecutorPartitionHandler handler = new TaskExecutorPartitionHandler();
+    handler.setStep(workerStep);
+    handler.setGridSize(DormantPartitionParametersValidator.gridSizeOf(gridSize));
+    handler.setTaskExecutor(taskExecutor);
+    return handler;
   }
 
   @Bean(FLAG_WORKER_STEP_NAME)

@@ -12,6 +12,7 @@ import org.springframework.batch.core.JobParameters;
 import org.springframework.batch.core.JobParametersBuilder;
 import org.springframework.batch.core.JobParametersInvalidException;
 import org.springframework.batch.core.StepExecution;
+import org.springframework.batch.core.step.StepLocator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -160,6 +161,15 @@ class DormantPartitionJobTest extends DormantPartitionTestSupport {
 
     assertThat(ex.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(workers(ex, MOVE_WORKER_STEP_NAME)).hasSize(3);
+  }
+
+  @Test
+  void stepNames_readableOutsideJobScope() throws Exception {
+    // JobOperator.stop() 은 실행 중인 Job 밖(컨트롤러 스레드)에서 Step 이름을 조회한다
+    StepLocator locator = (StepLocator) job;
+
+    assertThat(locator.getStepNames()).contains(DormantPartitionKeys.MOVE_STEP_NAME, DormantPartitionKeys.FLAG_STEP_NAME);
+    assertThat(locator.getStep(DormantPartitionKeys.MOVE_STEP_NAME).getName()).isEqualTo(DormantPartitionKeys.MOVE_STEP_NAME);
   }
 
   @Test
