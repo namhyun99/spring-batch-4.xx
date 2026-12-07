@@ -40,8 +40,14 @@ public class DormantPartitionParametersValidator implements JobParametersValidat
 
   /** 검증을 통과한 파라미터에서 gridSize 를 꺼낸다. 없으면 기본값. */
   public static int gridSizeOf(JobParameters parameters) {
+    JobParameter parameter = parameters.getParameters().get(GRID_SIZE);
+    return gridSizeOf(parameter == null ? null : parameter.getValue());
+  }
+
+  /** Job 파라미터 값 하나(`#{jobParameters['gridSize']}` 로 늦게 바인딩한 값)에서 gridSize 를 꺼낸다. 없으면 기본값. */
+  public static int gridSizeOf(Object rawValue) {
     try {
-      Long gridSize = rawGridSize(parameters);
+      Long gridSize = toLong(rawValue);
       return gridSize == null ? DEFAULT_GRID_SIZE : gridSize.intValue();
     } catch (JobParametersInvalidException e) {
       throw new IllegalArgumentException(e.getMessage(), e);
@@ -50,10 +56,13 @@ public class DormantPartitionParametersValidator implements JobParametersValidat
 
   private static Long rawGridSize(JobParameters parameters) throws JobParametersInvalidException {
     JobParameter parameter = parameters.getParameters().get(GRID_SIZE);
-    if (parameter == null || parameter.getValue() == null) {
+    return toLong(parameter == null ? null : parameter.getValue());
+  }
+
+  private static Long toLong(Object value) throws JobParametersInvalidException {
+    if (value == null) {
       return null;
     }
-    Object value = parameter.getValue();
     if (value instanceof Long) {
       return (Long) value;
     }
