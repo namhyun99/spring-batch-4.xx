@@ -75,12 +75,50 @@ class UserIdRangePartitionerTest {
   }
 
   @Test
-  void partitionNames_noQueries() {
-    List<String> names = new ArrayList<>(partitioner(ids(20)).getPartitionNames(4));
+  void partition_nullBoundary_clampedToPrevious() {
+    // 건수를 센 뒤 대상이 줄어 offset 15 이상이 사라진 상황: 20건으로 셌지만 실제로는 U01~U12
+    List<String> shrunk = ids(12);
+    UserIdRangePartitioner partitioner = new UserIdRangePartitioner(
+            () -> 20,
+            offset -> offset < shrunk.size() ? shrunk.get((int) offset) : null);
 
-    assertThat(names).containsExactlyInAnyOrder("partition0", "partition1", "partition2", "partition3");
-    assertThat(countCalls).hasValue(0);
-    assertThat(idAtCalls).hasValue(0);
+    Map<String, ExecutionContext> result = partitioner.partition(4);
+
+    // offset 5, 10 → U06, U11 / offset 15 → 없음 → 앞 경계(U11)로 보정: 빈 범위 + 마지막이 나머지를 맡음
+    assertRange(result, "partition0", null, "U06");
+    assertRange(result, "partition1", "U06", "U11");
+    assertRange(result, "partition2", "U11", "U11");
+    assertRange(result, "partition3", "U11", null);
+  }
+
+  @Test
+  void partition_allBoundariesNull_clampedToEmpty() {
+    // 건수를 센 뒤 대상이 모두 사라짐
+    UserIdRangePartitioner partitioner = new UserIdRangePartitioner(() -> 8, offset -> null);
+
+    Map<String, ExecutionContext> result = partitioner.partition(4);
+
+    assertRange(result, "partition0", null, "");
+    assertRange(result, "partition1", "", "");
+    assertRange(result, "partition2", "", "");
+    assertRange(result, "partition3", "", null);
+  }
+
+  @Test
+  void partition_decreasingBoundary_clamped() {
+    // 경계 조회 사이에 앞쪽에 대상이 끼어들어 뒤 경계가 앞 경계보다 작아진 상황
+    String[] answers = {"U10", "U05", "U15"};
+    UserIdRangePartitioner partitioner = new UserIdRangePartitioner(
+            () -> 20,
+            offset -> answers[(int) (offset / 5) - 1]);
+
+    Map<String, ExecutionContext> result = partitioner.partition(4);
+
+    // U05 는 U10 으로 보정 → 범위가 겹치지 않는다
+    assertRange(result, "partition0", null, "U10");
+    assertRange(result, "partition1", "U10", "U10");
+    assertRange(result, "partition2", "U10", "U15");
+    assertRange(result, "partition3", "U15", null);
   }
 
   private UserIdRangePartitioner partitioner(List<String> sortedIds) {

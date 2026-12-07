@@ -124,6 +124,32 @@ class DormantPartitionRestartTest extends DormantPartitionTestSupport {
     assertThat(restFlagOf("D001")).isEqualTo("Y");
   }
 
+  @Test
+  void restart_afterPartitionerFailure_eachTargetOnce() throws Exception {
+    insertTargets("D", 20);
+    JobParameters p = params(System.nanoTime(), 4L);
+    // 범위 계산 쿼리가 DB 오류로 실패하는 상황: 대상 테이블을 잠시 숨긴다
+    master.execute("ALTER TABLE USER_INFO RENAME TO USER_INFO_HIDDEN");
+    JobExecution first;
+    try {
+      first = run(job, p);
+    } finally {
+      master.execute("ALTER TABLE USER_INFO_HIDDEN RENAME TO USER_INFO");
+    }
+    assertThat(first.getStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(workers(first, MOVE_WORKER_STEP_NAME)).isEmpty();
+
+    JobExecution second = run(job, p);
+
+    // 범위가 없는 워커가 전체를 중복 처리하지 않고, 대상마다 한 번씩만 읽는다
+    assertThat(second.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    List<StepExecution> moves = workers(second, MOVE_WORKER_STEP_NAME);
+    assertThat(moves).hasSize(4);
+    assertThat(moves).extracting(StepExecution::getReadCount).containsOnly(5);
+    assertThat(history(second).getTotalCount()).isEqualTo(20);
+    assertThat(master.queryForObject("SELECT COUNT(*) FROM USER_INFO WHERE REST_FLAG = 'Y'", Integer.class)).isEqualTo(20);
+  }
+
   /** chunk 에 해당 회원이 있을 때만 예외, 그 외에는 실제 동작 */
   private void failWhenChunkContains(ItemWriter<RestUserInfo> writer, String userId) throws Exception {
     doAnswer(invocation -> {
