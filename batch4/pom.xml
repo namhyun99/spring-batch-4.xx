@@ -17,6 +17,8 @@
 
   <properties>
     <java.version>8</java.version>
+    <!-- 기본 테스트 실행에서 뺄 JUnit 태그. 측정 테스트 실행: -Dsurefire.excludedGroups= -->
+    <surefire.excludedGroups>perf</surefire.excludedGroups>
   </properties>
 
   <dependencies>
@@ -102,6 +104,13 @@
               <version>${lombok.version}</version>
             </path>
           </annotationProcessorPaths>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <excludedGroups>${surefire.excludedGroups}</excludedGroups>
         </configuration>
       </plugin>
       <plugin>
