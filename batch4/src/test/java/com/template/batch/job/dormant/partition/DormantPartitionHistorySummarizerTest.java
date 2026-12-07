@@ -84,6 +84,23 @@ class DormantPartitionHistorySummarizerTest {
   }
 
   @Test
+  void summarize_failedWorker_preferredOverManager() {
+    JobExecution job = job(BatchStatus.FAILED);
+    job.createStepExecution(MOVE_STEP_NAME).setReadCount(20);
+    // manager 가 먼저 FAILED 로 잡히지만 원인은 워커에 있다
+    StepExecution manager = job.createStepExecution(FLAG_STEP_NAME);
+    manager.setStatus(BatchStatus.FAILED);
+    manager.addFailureException(new IllegalStateException("Partition handler returned an unsuccessful step"));
+    StepExecution worker = job.createStepExecution(FLAG_WORKER_STEP_NAME + ":partition2");
+    worker.setStatus(BatchStatus.FAILED);
+    worker.addFailureException(new IllegalStateException("플래그 실패"));
+
+    String message = summarizer.summarize(job).getResultMessage();
+
+    assertThat(message).startsWith("[" + FLAG_WORKER_STEP_NAME + ":partition2] 플래그 실패 | ");
+  }
+
+  @Test
   void summarize_moveSkippedOnRestart_zeroCounts() {
     JobExecution job = job(BatchStatus.COMPLETED);
     job.createStepExecution(FLAG_STEP_NAME).setWriteCount(5);

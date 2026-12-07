@@ -9,6 +9,7 @@ import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.StepExecution;
 import org.springframework.batch.item.ExecutionContext;
+import org.springframework.core.NestedExceptionUtils;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -50,8 +51,14 @@ public class DormantPartitionHistorySummarizer implements BatchHistorySummarizer
     if (jobExecution.getStatus() == BatchStatus.COMPLETED) {
       message = BatchHistoryMessage.success(total, process, unprocess, flagged, skipDetails, skipTotal);
     } else {
-      message = BatchHistoryMessage.failure(BatchHistoryFailure.failedStepName(jobExecution),
-              BatchHistoryFailure.error(jobExecution), total, process, unprocess, flagged, skipDetails, skipTotal);
+      // manager Step 은 "Partition handler returned an unsuccessful step" 으로만 실패하므로 원인이 있는 워커를 먼저 쓴다
+      Optional<StepExecution> failedWorker = failedWorker(jobExecution);
+      String stepName = failedWorker.map(StepExecution::getStepName)
+              .orElseGet(() -> BatchHistoryFailure.failedStepName(jobExecution));
+      String error = failedWorker.map(DormantPartitionHistorySummarizer::firstMessage)
+              .filter(m -> !m.isEmpty())
+              .orElseGet(() -> BatchHistoryFailure.error(jobExecution));
+      message = BatchHistoryMessage.failure(stepName, error, total, process, unprocess, flagged, skipDetails, skipTotal);
     }
 
     return BatchHistorySummary.builder()
@@ -67,6 +74,24 @@ public class DormantPartitionHistorySummarizer implements BatchHistorySummarizer
     return jobExecution.getStepExecutions().stream()
             .filter(s -> s.getStepName().equals(stepName))
             .findFirst();
+  }
+
+  /** 실패한 워커 Step (이름에 파티션 구분자 ':' 가 있음) 중 이름순 첫 번째 */
+  private Optional<StepExecution> failedWorker(JobExecution jobExecution) {
+    return jobExecution.getStepExecutions().stream()
+            .filter(s -> s.getStatus() == BatchStatus.FAILED)
+            .filter(s -> s.getStepName().contains(":"))
+            .min(Comparator.comparing(StepExecution::getStepName));
+  }
+
+  /** 첫 예외의 가장 안쪽 원인 메시지 (fault-tolerant Step 은 원인을 감싸서 던진다) */
+  private static String firstMessage(StepExecution stepExecution) {
+    List<Throwable> failures = stepExecution.getFailureExceptions();
+    if (failures.isEmpty()) {
+      return "";
+    }
+    Throwable cause = NestedExceptionUtils.getMostSpecificCause(failures.get(0));
+    return cause.getMessage() != null ? cause.getMessage() : cause.getClass().getSimpleName();
   }
 
   /** 이번 실행의 Move 워커 (이름: dormantPartitionMoveWorkerStep:partition{i}), 이름순 */
