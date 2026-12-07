@@ -103,9 +103,14 @@ public abstract class DormantPartitionTestSupport {
     return master.queryForObject("SELECT REST_FLAG FROM USER_INFO WHERE USER_ID = ?", String.class, userId);
   }
 
-  /** 이번 실행의 워커 StepExecution (이름: {workerStepName}:partition{i}), 이름순 */
+  /**
+   * 이번 실행에서 실제로 실행된 워커 StepExecution (이름: {workerStepName}:partition{i}), 이름순.
+   * 재시작 때 Spring Batch 는 이미 완료된 파티션의 StepExecution 도 메모리에만 만들어 두므로(id 없음, STARTING)
+   * 저장된 것(id 있음)만 센다.
+   */
   protected List<StepExecution> workers(JobExecution ex, String workerStepName) {
     return ex.getStepExecutions().stream()
+            .filter(s -> s.getId() != null)
             .filter(s -> s.getStepName().startsWith(workerStepName + ":"))
             .sorted(Comparator.comparing(StepExecution::getStepName))
             .collect(Collectors.toList());
